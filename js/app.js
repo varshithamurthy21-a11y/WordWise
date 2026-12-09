@@ -58,6 +58,19 @@ function girl(size = 122, o = {}) {
 <ellipse cx="79" cy="304" rx="17" ry="8" fill="${shoes}"/><ellipse cx="121" cy="304" rx="17" ry="8" fill="${shoes}"/></svg>`;
 }
 
+// ------------------------------------------------------------------ install as app
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (typeof render === 'function') render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; if (typeof render === 'function') render(); });
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+function installBanner() {
+  if (isStandalone()) return '';
+  if (installEvt) return `<button class="btn primary wide" data-act="install">📲 Install WordWise app</button>`;
+  if (isIOS()) return `<div class="info">📲 To install: tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</div>`;
+  return '';
+}
+
 // ------------------------------------------------------------------ data & storage
 const WORDS = {}, LK = {};
 for (const lvl in DATA.words) {
@@ -73,11 +86,9 @@ let S;
 try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = blank(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
 
-const ui = {
-  page: 'home', pick: null, quiz: null, game: null, fc: { i: 0, order: null, flip: false, lvl: null },
+const ui = { page: 'home', pick: null, quiz: null, game: null, fc: { i: 0, order: null, flip: false, lvl: null },
   chat: [], tipTab: 'all', out: '', busy: false, listening: false, speakText: '', guess: '', chatInput: '',
-  welcome: { level: 'fresher', plan: 10 }, notice: ''
-};
+  welcome: { level: 'fresher', plan: 10 }, notice: '' };
 
 // ------------------------------------------------------------------ helpers
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +96,7 @@ const fmt = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0
 const today = () => fmt(new Date());
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return fmt(d); };
 const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5);
-const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sample = (a, n) => shuffle(a).slice(0, n);
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -248,6 +259,7 @@ const PAGES = {
   welcome() {
     const w = ui.welcome;
     return `<div class="center">${girl(110)}</div>
+    <p class="brand" style="text-align:center">WordWise <small>by Varsh</small></p>
     <h1 class="hero-title">Learn English<br>One Word A Day</h1>
     <p class="small" style="text-align:center">Daily words · Pronunciation · Quizzes · Games · AI speaking coach</p>
     <section class="card">
@@ -268,7 +280,7 @@ const PAGES = {
     const big = waiting.length ? `${waiting.length} new word${waiting.length > 1 ? 's are' : ' is'} waiting` : "You're done for today. Great job!";
     const wotd = tw[0] || WORDS[lvl][Math.floor(Date.now() / 864e5) % WORDS[lvl].length];
     const [syn] = EXTRAS[wotd.word] || [[]];
-    return `<header class="head"><span class="brand">WordWise <small style="font-size:14px;font-weight:700;color:#9A3412">by Varsh</small></span><span class="pills">
+    return `<header class="head"><span class="brand">WordWise <small>by Varsh</small></span><span class="pills">
       <span class="pill" style="background:#FFEDD5;color:#9A3412" title="Day streak">${ic('flame', '#EA580C', 16)}${streak()}</span>
       <span class="pill" style="background:#FEF9C3;color:#854D0E" title="Points">${ic('star', '#CA8A04', 16)}${points()}</span></span></header>
     <section class="hero">${girl(122)}<div class="txt"><span class="hi">Hi ${esc(S.user.name)}!</span><span class="big">${big}</span>
@@ -284,6 +296,7 @@ const PAGES = {
     <div class="lvl">${levelName(lvl)} · ${S.user.plan} words/week</div>
     <nav class="tiles">${TILES.map(([k, label, icon, bg, fg]) =>
       `<button class="tile" style="background:${bg}" data-act="go" data-page="${k}"><span class="ti">${ic(icon, fg, 20)}</span>${label}</button>`).join('')}</nav>
+    ${installBanner()}
     <button class="btn wide" data-act="go" data-page="settings">Settings</button>`;
   },
 
@@ -525,7 +538,8 @@ const ACTIONS = {
   hint: () => { ui.game.hint = true; },
   skip: () => newRound(),
   send: () => { sendChat(); return false; },
-  newchat: () => { ui.chat = []; }
+  newchat: () => { ui.chat = []; },
+  install: () => { if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); } return false; }
 };
 
 // ------------------------------------------------------------------ render & events
